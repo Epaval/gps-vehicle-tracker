@@ -1,0 +1,60 @@
+import { Controller, Post, Body, UseInterceptors, UploadedFiles, Req } from '@nestjs/common';
+import { FileFieldsInterceptor } from '@nestjs/platform-express';
+import { diskStorage } from 'multer';
+import { extname } from 'path';
+import { VehiclesService } from './vehicles.service';
+import { CreateVehicleDto } from './dto/create-vehicle.dto';
+
+const storage = diskStorage({
+  destination: './uploads',
+  filename: (req, file, cb) => {
+    const uniqueSuffix = Date.now() + '-' + Math.round(Math.random() * 1e9);
+    const ext = extname(file.originalname);
+    cb(null, `${file.fieldname}-${uniqueSuffix}${ext}`);
+  },
+});
+
+@Controller('vehicles')
+export class VehiclesController {
+  constructor(private readonly vehiclesService: VehiclesService) {}
+
+  @Post()
+  @UseInterceptors(
+    FileFieldsInterceptor(
+      [
+        { name: 'title_pdf', maxCount: 1 },
+        { name: 'photo_1', maxCount: 1 },
+        { name: 'photo_2', maxCount: 1 },
+        { name: 'photo_3', maxCount: 1 },
+        { name: 'photo_4', maxCount: 1 },
+        { name: 'photo_5', maxCount: 1 },
+      ],
+      { storage }
+    ),
+  )
+  async create(
+    @Req() req: any,
+    @Body() createVehicleDto: CreateVehicleDto,
+    @UploadedFiles() files: {
+      title_pdf?: Express.Multer.File[];
+      photo_1?: Express.Multer.File[];
+      photo_2?: Express.Multer.File[];
+      photo_3?: Express.Multer.File[];
+      photo_4?: Express.Multer.File[];
+      photo_5?: Express.Multer.File[];
+    },
+  ) {
+    // ⚠️ TEMPORAL: Usamos el ID del usuario que creamos en la prueba anterior
+    const userId = req.user?.id || '5d1e0a02-21b8-4589-ac14-aed5708da0cd';
+
+    // ✅ CORRECCIÓN: Usar Object.values para evitar el error de indexación de TypeScript
+    const allFiles: Express.Multer.File[] = [];
+    Object.values(files).forEach((fileArray) => {
+      if (fileArray) {
+        allFiles.push(...fileArray);
+      }
+    });
+
+    return this.vehiclesService.create(userId, createVehicleDto, allFiles);
+  }
+}

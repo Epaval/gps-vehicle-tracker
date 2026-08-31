@@ -1,0 +1,28 @@
+# Dependencies
+node_modules/
+.next/
+dist/
+build/
+
+# Environment
+.env
+.env.local
+
+# IDE
+.vscode/
+.idea/
+
+# OS
+.DS_Store
+Thumbs.db
+
+# Uploads (archivos locales de prueba)
+backend/uploads/
+*.pdf
+*.jpg
+*.png
+
+# Logs & Testing
+*.log
+coverage/
+.nyc_output/

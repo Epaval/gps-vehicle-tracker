@@ -1,0 +1,131 @@
+generator client {
+  provider = "prisma-client-js"
+}
+
+datasource db {
+  provider = "postgresql"
+  url      = env("DATABASE_URL")
+}
+
+enum Role {
+  USER
+  ADMIN
+}
+
+model User {
+  id              String    @id @default(uuid())
+  role            Role      @default(USER)
+  firstName       String
+  secondName      String?
+  firstLastName   String
+  secondLastName  String?
+  email           String    @unique
+  username        String    @unique
+  phone           String    @unique
+  idNumber        String    @unique
+  birthDate       DateTime
+  passwordHash    String
+  emailVerified   Boolean   @default(false)
+  phoneVerified   Boolean   @default(false)
+  biometricValid  Boolean   @default(false)
+  
+  address         Address?
+  vehicles        Vehicle[]
+  documents       Document[]
+  otps            Otp[] 
+  gpsQueries      GpsQuery[]
+  createdAt       DateTime  @default(now())
+  updatedAt       DateTime  @updatedAt
+}
+
+model Address {
+  id           String  @id @default(uuid())
+  userId       String  @unique
+  user         User    @relation(fields: [userId], references: [id], onDelete: Cascade)
+  country      String
+  state        String
+  city         String
+  municipality String?
+  street       String
+  building     String?
+  zipCode      String?
+  reference    String?
+  lat          Decimal?
+  lng          Decimal?
+}
+
+model Vehicle {
+  id              String   @id @default(uuid())
+  userId          String
+  user            User     @relation(fields: [userId], references: [id], onDelete: Cascade)
+  brand           String
+  model           String
+  year            Int
+  color           String
+  plate           String   @unique
+  engineSerial    String   @unique
+  chassisSerial   String   @unique
+  isActive        Boolean  @default(true)
+  
+  photos          VehiclePhoto[]
+  insurance       Insurance?
+  createdAt       DateTime @default(now())
+  updatedAt       DateTime @updatedAt
+}
+
+model VehiclePhoto {
+  id        String   @id @default(uuid())
+  vehicleId String
+  vehicle   Vehicle  @relation(fields: [vehicleId], references: [id], onDelete: Cascade)
+  type      String
+  fileUrl   String
+  createdAt DateTime @default(now())
+  
+  @@unique([vehicleId, type])
+}
+
+model Insurance {
+  id              String   @id @default(uuid())
+  vehicleId       String   @unique
+  vehicle         Vehicle  @relation(fields: [vehicleId], references: [id], onDelete: Cascade)
+  insurerName     String
+  contractNumber  String
+  expirationDate  DateTime
+  contractPdfUrl  String
+  contractPdfHash String   
+  isActive        Boolean  @default(true)
+  createdAt       DateTime @default(now())
+  updatedAt       DateTime @updatedAt
+}
+
+model Document {
+  id        String   @id @default(uuid())
+  userId    String
+  user      User     @relation(fields: [userId], references: [id], onDelete: Cascade)
+  type      String
+  fileUrl   String
+  createdAt DateTime @default(now())
+  
+  @@index([userId, type])
+}
+
+model Otp {
+  id        String   @id @default(uuid())
+  userId    String
+  user      User     @relation(fields: [userId], references: [id], onDelete: Cascade)
+  code      String
+  purpose   String   // ej: "DOWNLOAD_GPS"
+  expiresAt DateTime
+  used      Boolean  @default(false)
+  createdAt DateTime @default(now())
+}
+
+model GpsQuery {
+  id        String   @id @default(uuid())
+  userId    String
+  user      User     @relation(fields: [userId], references: [id], onDelete: Cascade)
+  vehicleId String
+  action    String   // "VIEW_LOCATION" o "DOWNLOAD_LOG"
+  ip        String?
+  createdAt DateTime @default(now())
+}

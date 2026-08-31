@@ -1,0 +1,35 @@
+services:
+  postgres:
+    image: postgres:16-alpine
+    container_name: gps_postgres
+    environment:
+      POSTGRES_USER: gps_user
+      POSTGRES_PASSWORD: gps_password_2026
+      POSTGRES_DB: gps_tracker
+    ports:
+      - "5435:5432"   # ⚠️ Cambiado de 5432 a 5435
+    volumes:
+      - postgres_data:/var/lib/postgresql/data
+    networks:
+      - gps_network
+    restart: unless-stopped
+
+  redis:
+    image: redis:7-alpine
+    container_name: gps_redis
+    command: redis-server --requirepass redis_password_2026
+    ports:
+      - "6380:6379"   # ⚠️ Cambiado de 6379 a 6380 (por si acaso)
+    volumes:
+      - redis_data:/data
+    networks:
+      - gps_network
+    restart: unless-stopped
+
+volumes:
+  postgres_data:
+  redis_data:
+
+networks:
+  gps_network:
+    driver: bridge
