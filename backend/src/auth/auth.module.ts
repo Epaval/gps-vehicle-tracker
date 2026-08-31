@@ -1,30 +1,24 @@
-import { Module } from '@nestjs/common';
+import { Module, Global } from '@nestjs/common';
 import { AuthService } from './auth.service';
 import { AuthController } from './auth.controller';
 import { UsersModule } from '../users/users.module';
 import { JwtModule } from '@nestjs/jwt';
-import { ConfigModule, ConfigService } from '@nestjs/config';
+import { PassportModule } from '@nestjs/passport';
+import { JwtStrategy } from './jwt.strategy';
 
+@Global() // Hace que este módulo esté disponible en toda la app
 @Module({
   imports: [
-    // 1. Importamos UsersModule para poder usar UsersService
     UsersModule,
-    
-    // 2. Configuramos JwtModule para que lea las variables de entorno (.env)
-    JwtModule.registerAsync({
-      imports: [ConfigModule],
-      useFactory: async (configService: ConfigService) => ({
-        secret: configService.get<string>('JWT_SECRET'),
-        signOptions: { 
-          // 'as any' soluciona el conflicto de tipos estrictos de jsonwebtoken con ConfigService
-          expiresIn: configService.get<string>('JWT_EXPIRES_IN') || '15m' 
-        } as any,
-      }),
-      inject: [ConfigService],
+    // ⚠️ CRUCIAL: register() provee el AuthModuleOptions que el guard necesita
+    PassportModule.register({ defaultStrategy: 'jwt' }),
+    JwtModule.register({
+      secret: process.env.JWT_SECRET || 'super-secret-key-change-in-production',
+      signOptions: { expiresIn: '15m' },
     }),
   ],
   controllers: [AuthController],
-  providers: [AuthService],
-  exports: [AuthService],
+  providers: [AuthService, JwtStrategy],
+  exports: [AuthService, JwtModule, PassportModule],
 })
 export class AuthModule {}

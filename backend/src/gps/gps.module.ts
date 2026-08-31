@@ -1,11 +1,11 @@
 import { Module } from '@nestjs/common';
-import { GpsService } from './gps.service';
 import { GpsController } from './gps.controller';
-import { OtpModule } from '../otp/otp.module'; // ⚠️ Importamos el módulo de OTP
+import { GpsService } from './gps.service';
+import { OtpModule } from '../otp/otp.module';
+import { GpsGateway } from './gps.gateway'; 
 
 @Module({
-  imports: [OtpModule], // ⚠️ Lo agregamos a los imports
+  imports: [OtpModule],
   controllers: [GpsController],
-  providers: [GpsService],
-})
+  providers: [GpsService, GpsGateway], })
 export class GpsModule {}

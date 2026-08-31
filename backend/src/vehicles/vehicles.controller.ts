@@ -1,4 +1,4 @@
-import { Controller, Post, Body, UseInterceptors, UploadedFiles, Req } from '@nestjs/common';
+import { Controller, Post, Body, UseInterceptors, UploadedFiles, Req, Get } from '@nestjs/common';
 import { FileFieldsInterceptor } from '@nestjs/platform-express';
 import { diskStorage } from 'multer';
 import { extname } from 'path';
@@ -16,7 +16,7 @@ const storage = diskStorage({
 
 @Controller('vehicles')
 export class VehiclesController {
-  constructor(private readonly vehiclesService: VehiclesService) {}
+  constructor(private readonly vehiclesService: VehiclesService) {} // ⚠️ Esta línea es crucial
 
   @Post()
   @UseInterceptors(
@@ -44,10 +44,8 @@ export class VehiclesController {
       photo_5?: Express.Multer.File[];
     },
   ) {
-    // ⚠️ TEMPORAL: Usamos el ID del usuario que creamos en la prueba anterior
     const userId = req.user?.id || '5d1e0a02-21b8-4589-ac14-aed5708da0cd';
 
-    // ✅ CORRECCIÓN: Usar Object.values para evitar el error de indexación de TypeScript
     const allFiles: Express.Multer.File[] = [];
     Object.values(files).forEach((fileArray) => {
       if (fileArray) {
@@ -56,5 +54,12 @@ export class VehiclesController {
     });
 
     return this.vehiclesService.create(userId, createVehicleDto, allFiles);
+  }
+
+  // ✅ Endpoint para listar vehículos del usuario
+  @Get('my-vehicles')
+  async findAllByUser(@Req() req: any) {
+    const userId = req.user?.id || '5d1e0a02-21b8-4589-ac14-aed5708da0cd';
+    return this.vehiclesService.findAllByUser(userId);
   }
 }

@@ -5,21 +5,27 @@ import { PrismaService } from '../prisma/prisma.service';
 export class OtpService {
   constructor(private prisma: PrismaService) {}
 
-  // Genera un código de 6 dígitos y lo guarda
-  async generateAndSave(userId: string, purpose: string) {
-    const code = Math.floor(100000 + Math.random() * 900000).toString();
-    const expiresAt = new Date(Date.now() + 10 * 60 * 1000); // Expira en 10 minutos
+// En el método generateAndSave:
+async generateAndSave(userId: string, purpose: string) {
+  const code = Math.floor(100000 + Math.random() * 900000).toString();
+  const expiresAt = new Date(Date.now() + 10 * 60 * 1000);
 
-    // Invalidar códigos anteriores no usados del mismo propósito
-    await this.prisma.otp.updateMany({
-      where: { userId, purpose, used: false },
-      data: { used: true }, // Los marcamos como usados para que no sirvan
-    });
+  await this.prisma.otp.updateMany({
+    where: { userId, purpose, used: false },
+    data: { used: true },
+  });
 
-    return this.prisma.otp.create({
-      data: { userId, code, purpose, expiresAt },
-    });
-  }
+  const newOtp = await this.prisma.otp.create({
+    data: { userId, code, purpose, expiresAt },
+  });
+
+  // 🔥 ESTO DEBERÍA APARECER EN LA TERMINAL DEL BACKEND:
+  console.log(`\n🔐 CÓDIGO OTP GENERADO para ${purpose}: ${code}`);
+  console.log(`📱 Usuario: ${userId}`);
+  console.log(`⏰ Expira en 10 minutos\n`);
+  
+  return { message: 'Código de verificación generado y enviado.' };
+}
 
   // Valida el código
   async validate(userId: string, code: string, purpose: string) {

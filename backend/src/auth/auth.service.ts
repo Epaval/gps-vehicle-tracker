@@ -14,10 +14,20 @@ export class AuthService {
   async register(registerDto: RegisterDto) {
     const user = await this.usersService.create(registerDto);
     
-    // Generar tokens
-    const payload = { sub: user.id, email: user.email, role: user.role };
+    const payload = { 
+      sub: user.id, 
+      username: user.username, 
+      role: user.role 
+    };
+    
     return {
-      user,
+      user: {
+        id: user.id,
+        firstName: user.firstName,
+        email: user.email,
+        username: user.username,
+        role: user.role,
+      },
       accessToken: this.jwtService.sign(payload, { expiresIn: '15m' }),
       refreshToken: this.jwtService.sign({ sub: user.id }, { expiresIn: '7d' }),
     };
@@ -29,13 +39,24 @@ export class AuthService {
       const { passwordHash, ...result } = user;
       return result;
     }
-    return null;
+    throw new UnauthorizedException('Credenciales inválidas');
   }
 
   async login(user: any) {
-    const payload = { sub: user.id, email: user.email, role: user.role };
+    const payload = { 
+      sub: user.id,
+      username: user.username,
+      role: user.role 
+    };
+    
     return {
-      user,
+      user: {
+        id: user.id,
+        firstName: user.firstName,
+        email: user.email,
+        username: user.username,
+        role: user.role,
+      },
       accessToken: this.jwtService.sign(payload, { expiresIn: '15m' }),
       refreshToken: this.jwtService.sign({ sub: user.id }, { expiresIn: '7d' }),
     };
