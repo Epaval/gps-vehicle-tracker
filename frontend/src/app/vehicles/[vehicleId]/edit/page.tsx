@@ -1,6 +1,6 @@
 'use client';
 
-import { useState, useEffect } from 'react';
+import { useState, useEffect, useRef } from 'react';
 import { useRouter, useParams } from 'next/navigation';
 
 interface Vehicle {
@@ -14,6 +14,8 @@ interface Vehicle {
   chassisSerial: string;
   simNumber?: string | null;
   isActive: boolean;
+  photos?: Array<{ id: string; type: string; fileUrl: string }>;
+  documents?: Array<{ id: string; type: string; fileUrl: string }>;
 }
 
 export default function EditVehiclePage() {
@@ -34,6 +36,15 @@ export default function EditVehiclePage() {
     color: '',
     simNumber: '',
   });
+
+  // Estados para archivos
+  const [photoPreviews, setPhotoPreviews] = useState<(string | null)[]>([null, null, null, null, null]);
+  const [titlePdfPreview, setTitlePdfPreview] = useState<string | null>(null);
+  const [selectedPhotos, setSelectedPhotos] = useState<(File | null)[]>([null, null, null, null, null]);
+  const [selectedTitlePdf, setSelectedTitlePdf] = useState<File | null>(null);
+
+  const photoInputs = useRef<(HTMLInputElement | null)[]>([]);
+  const titlePdfInput = useRef<HTMLInputElement | null>(null);
 
   useEffect(() => {
     const token = localStorage.getItem('accessToken');
@@ -69,6 +80,26 @@ export default function EditVehiclePage() {
           color: found.color,
           simNumber: found.simNumber || '',
         });
+
+        // Cargar previews de fotos existentes
+        if (found.photos) {
+          const previews = [null, null, null, null, null];
+          found.photos.forEach((photo) => {
+            const index = parseInt(photo.type.replace('PHOTO_', '')) - 1;
+            if (index >= 0 && index < 5) {
+              previews[index] = `${process.env.NEXT_PUBLIC_API_URL}${photo.fileUrl}`;
+            }
+          });
+          setPhotoPreviews(previews);
+        }
+
+        // Cargar preview de PDF existente
+        if (found.documents) {
+          const titleDoc = found.documents.find((d) => d.type === 'TITULO_PDF');
+          if (titleDoc) {
+            setTitlePdfPreview(`${process.env.NEXT_PUBLIC_API_URL}${titleDoc.fileUrl}`);
+          }
+        }
       }
     } catch (err) {
       setError('Error cargando el vehículo');
@@ -81,6 +112,25 @@ export default function EditVehiclePage() {
     setFormData({ ...formData, [e.target.name]: e.target.value });
   };
 
+  const handlePhotoChange = (index: number, file: File | null) => {
+    const newPhotos = [...selectedPhotos];
+    newPhotos[index] = file;
+    setSelectedPhotos(newPhotos);
+
+    const newPreviews = [...photoPreviews];
+    if (file) {
+      newPreviews[index] = URL.createObjectURL(file);
+    }
+    setPhotoPreviews(newPreviews);
+  };
+
+  const handleTitlePdfChange = (file: File | null) => {
+    setSelectedTitlePdf(file);
+    if (file) {
+      setTitlePdfPreview(URL.createObjectURL(file));
+    }
+  };
+
   const handleSubmit = async (e: React.FormEvent) => {
     e.preventDefault();
     setError('');
@@ -89,17 +139,36 @@ export default function EditVehiclePage() {
 
     try {
       const token = localStorage.getItem('accessToken');
+
+      // Crear FormData para enviar archivos
+      const formDataToSend = new FormData();
+      formDataToSend.append('brand', formData.brand);
+      formDataToSend.append('model', formData.model);
+      formDataToSend.append('year', formData.year);
+      formDataToSend.append('color', formData.color);
+      if (formData.simNumber) {
+        formDataToSend.append('simNumber', formData.simNumber);
+      }
+
+      // Agregar fotos seleccionadas
+      selectedPhotos.forEach((photo, index) => {
+        if (photo) {
+          formDataToSend.append(`photo_${index + 1}`, photo);
+        }
+      });
+
+      // Agregar PDF del título si fue seleccionado
+      if (selectedTitlePdf) {
+        formDataToSend.append('title_pdf', selectedTitlePdf);
+      }
+
       const res = await fetch(`${process.env.NEXT_PUBLIC_API_URL}/vehicles/${vehicleId}`, {
         method: 'PATCH',
         headers: {
           'Authorization': `Bearer ${token}`,
-          'Content-Type': 'application/json',
+          // NO poner Content-Type, el navegador lo hace automáticamente con FormData
         },
-        body: JSON.stringify({
-          ...formData,
-          year: parseInt(formData.year),
-          simNumber: formData.simNumber || null,
-        }),
+        body: formDataToSend,
       });
 
       if (res.status === 401) {
@@ -141,7 +210,7 @@ export default function EditVehiclePage() {
 
   return (
     <div className="min-h-screen bg-gradient-to-br from-slate-900 via-blue-900 to-slate-900 px-4 py-8">
-      <div className="max-w-2xl mx-auto">
+      <div className="max-w-4xl mx-auto">
         <button
           onClick={() => router.back()}
           className="text-blue-300 hover:text-white flex items-center gap-2 mb-4 transition"
@@ -149,80 +218,221 @@ export default function EditVehiclePage() {
           ← Volver
         </button>
 
-        <h1 className="text-3xl font-bold text-white mb-2">Editar Vehículo</h1>
-        <p className="text-blue-200 mb-6">
-          {vehicle.brand} {vehicle.model} - Placa: <span className="font-mono">{vehicle.plate}</span>
-        </p>
+        <h1 className="text-3xl font-bold text-white mb-6">Editar Vehículo</h1>
 
         {error && (
-          <div className="mb-4 p-3 bg-red-500/20 border border-red-500/50 rounded-lg text-red-200 text-sm">
+          <div className="bg-red-500/20 border border-red-500 text-red-200 px-4 py-3 rounded mb-4">
             {error}
           </div>
         )}
 
         {success && (
-          <div className="mb-4 p-3 bg-green-500/20 border border-green-500/50 rounded-lg text-green-200 text-sm">
+          <div className="bg-green-500/20 border border-green-500 text-green-200 px-4 py-3 rounded mb-4">
             {success}
           </div>
         )}
 
-        <form onSubmit={handleSubmit} className="bg-white/10 backdrop-blur-lg rounded-2xl shadow-2xl p-8 border border-white/20 space-y-4">
-          
-          <div className="grid grid-cols-1 md:grid-cols-2 gap-4">
-            <div>
-              <label className="block text-sm font-medium text-blue-100 mb-1">Marca</label>
-              <input type="text" name="brand" required value={formData.brand} onChange={handleChange}
-                className="w-full px-4 py-2 bg-white/5 border border-white/20 rounded-lg text-white focus:outline-none focus:ring-2 focus:ring-blue-500" />
-            </div>
-            <div>
-              <label className="block text-sm font-medium text-blue-100 mb-1">Modelo</label>
-              <input type="text" name="model" required value={formData.model} onChange={handleChange}
-                className="w-full px-4 py-2 bg-white/5 border border-white/20 rounded-lg text-white focus:outline-none focus:ring-2 focus:ring-blue-500" />
+        <form onSubmit={handleSubmit} className="space-y-6">
+          {/* Datos del vehículo */}
+          <div className="bg-slate-800/50 backdrop-blur rounded-lg p-6 space-y-4">
+            <h2 className="text-xl font-semibold text-white mb-4">Datos del Vehículo</h2>
+            
+            <div className="grid grid-cols-1 md:grid-cols-2 gap-4">
+              <div>
+                <label className="block text-sm font-medium text-blue-200 mb-2">Marca *</label>
+                <input
+                  type="text"
+                  name="brand"
+                  value={formData.brand}
+                  onChange={handleChange}
+                  required
+                  className="w-full px-4 py-2 bg-slate-700 border border-slate-600 rounded text-white focus:border-blue-500 focus:outline-none"
+                />
+              </div>
+
+              <div>
+                <label className="block text-sm font-medium text-blue-200 mb-2">Modelo *</label>
+                <input
+                  type="text"
+                  name="model"
+                  value={formData.model}
+                  onChange={handleChange}
+                  required
+                  className="w-full px-4 py-2 bg-slate-700 border border-slate-600 rounded text-white focus:border-blue-500 focus:outline-none"
+                />
+              </div>
+
+              <div>
+                <label className="block text-sm font-medium text-blue-200 mb-2">Año *</label>
+                <input
+                  type="number"
+                  name="year"
+                  value={formData.year}
+                  onChange={handleChange}
+                  required
+                  min="1900"
+                  max="2030"
+                  className="w-full px-4 py-2 bg-slate-700 border border-slate-600 rounded text-white focus:border-blue-500 focus:outline-none"
+                />
+              </div>
+
+              <div>
+                <label className="block text-sm font-medium text-blue-200 mb-2">Color *</label>
+                <input
+                  type="text"
+                  name="color"
+                  value={formData.color}
+                  onChange={handleChange}
+                  required
+                  className="w-full px-4 py-2 bg-slate-700 border border-slate-600 rounded text-white focus:border-blue-500 focus:outline-none"
+                />
+              </div>
+
+              <div className="md:col-span-2">
+                <label className="block text-sm font-medium text-blue-200 mb-2">Número SIM</label>
+                <input
+                  type="text"
+                  name="simNumber"
+                  value={formData.simNumber}
+                  onChange={handleChange}
+                  placeholder="0424-1234567"
+                  className="w-full px-4 py-2 bg-slate-700 border border-slate-600 rounded text-white focus:border-blue-500 focus:outline-none"
+                />
+              </div>
             </div>
           </div>
 
-          <div className="grid grid-cols-1 md:grid-cols-2 gap-4">
-            <div>
-              <label className="block text-sm font-medium text-blue-100 mb-1">Año</label>
-              <input type="number" name="year" required min="1900" max="2030" value={formData.year} onChange={handleChange}
-                className="w-full px-4 py-2 bg-white/5 border border-white/20 rounded-lg text-white focus:outline-none focus:ring-2 focus:ring-blue-500" />
-            </div>
-            <div>
-              <label className="block text-sm font-medium text-blue-100 mb-1">Color</label>
-              <input type="text" name="color" required value={formData.color} onChange={handleChange}
-                className="w-full px-4 py-2 bg-white/5 border border-white/20 rounded-lg text-white focus:outline-none focus:ring-2 focus:ring-blue-500" />
-            </div>
-          </div>
-
-          {/* ⚠️ CAMPO SIM (lo más importante) */}
-          <div className="border-t border-white/10 pt-4">
-            <h3 className="text-lg font-semibold text-white mb-3">📡 Equipo GPS</h3>
-            <label className="block text-sm font-medium text-blue-100 mb-1">
-              Número SIM del dispositivo
-            </label>
-            <input type="text" name="simNumber" value={formData.simNumber} onChange={handleChange}
-              placeholder="0424-4388859"
-              className="w-full px-4 py-2 bg-white/5 border border-white/20 rounded-lg text-white placeholder-blue-200/50 focus:outline-none focus:ring-2 focus:ring-green-500" />
-            <p className="text-xs text-blue-200 mt-1">
-              Número de la SIM del equipo GPS instalado en el vehículo. 
-              Este dato es necesario para recibir las coordenadas del dispositivo.
+          {/* Fotos del vehículo */}
+          <div className="bg-slate-800/50 backdrop-blur rounded-lg p-6 space-y-4">
+            <h2 className="text-xl font-semibold text-white mb-4">Fotos del Vehículo</h2>
+            <p className="text-sm text-blue-200 mb-4">
+              Haz clic en cada foto para reemplazarla. Solo se subirán las fotos que selecciones.
             </p>
+
+            <div className="grid grid-cols-2 md:grid-cols-5 gap-4">
+              {['Placa', 'Frontal', 'Trasera', 'Lateral Izq', 'Lateral Der'].map((label, index) => (
+                <div key={index} className="space-y-2">
+                  <label className="block text-sm font-medium text-blue-200">
+                    Foto {label}
+                  </label>
+                  <div className="relative aspect-square bg-slate-700 rounded-lg overflow-hidden border-2 border-dashed border-slate-600 hover:border-blue-500 transition cursor-pointer">
+                    {photoPreviews[index] ? (
+                      <img
+                        src={photoPreviews[index]}
+                        alt={`Foto ${label}`}
+                        className="w-full h-full object-cover"
+                      />
+                    ) : (
+                      <div className="flex items-center justify-center h-full text-slate-400 text-4xl">
+                        +
+                      </div>
+                    )}
+                    <input
+                      ref={(el) => { photoInputs.current[index] = el; }}
+                      type="file"
+                      accept="image/*"
+                      onChange={(e) => handlePhotoChange(index, e.target.files?.[0] || null)}
+                      className="absolute inset-0 opacity-0 cursor-pointer"
+                    />
+                  </div>
+                  {photoPreviews[index] && (
+                    <button
+                      type="button"
+                      onClick={() => {
+                        handlePhotoChange(index, null);
+                        if (photoInputs.current[index]) {
+                          photoInputs.current[index].value = '';
+                        }
+                      }}
+                      className="text-xs text-red-400 hover:text-red-300"
+                    >
+                      Eliminar
+                    </button>
+                  )}
+                </div>
+              ))}
+            </div>
           </div>
 
-          <div className="bg-slate-800/50 rounded-lg p-4 text-sm space-y-1">
-            <p className="text-gray-400">No editables:</p>
-            <p>Placa: <span className="text-white font-mono">{vehicle.plate}</span></p>
-            <p>Serial Motor: <span className="text-white font-mono">{vehicle.engineSerial}</span></p>
-            <p>Serial Chasis: <span className="text-white font-mono">{vehicle.chassisSerial}</span></p>
+          {/* PDF del Título */}
+          <div className="bg-slate-800/50 backdrop-blur rounded-lg p-6 space-y-4">
+            <h2 className="text-xl font-semibold text-white mb-4">Documento del Título</h2>
+            
+            <div className="space-y-4">
+              {titlePdfPreview ? (
+                <div className="space-y-2">
+                  <div className="bg-slate-700 rounded-lg p-4 flex items-center justify-between">
+                    <div className="flex items-center gap-3">
+                      <svg className="w-8 h-8 text-red-400" fill="currentColor" viewBox="0 0 20 20">
+                        <path fillRule="evenodd" d="M4 4a2 2 0 012-2h4.586A2 2 0 0112 2.586L15.414 6A2 2 0 0116 7.414V16a2 2 0 01-2 2H6a2 2 0 01-2-2V4z" clipRule="evenodd" />
+                      </svg>
+                      <div>
+                        <p className="text-white font-medium">Título actual</p>
+                        <a
+                          href={titlePdfPreview}
+                          target="_blank"
+                          rel="noopener noreferrer"
+                          className="text-sm text-blue-400 hover:text-blue-300"
+                        >
+                          Ver PDF
+                        </a>
+                      </div>
+                    </div>
+                    <button
+                      type="button"
+                      onClick={() => {
+                        handleTitlePdfChange(null);
+                        if (titlePdfInput.current) {
+                          titlePdfInput.current.value = '';
+                        }
+                      }}
+                      className="text-red-400 hover:text-red-300 text-sm"
+                    >
+                      Eliminar
+                    </button>
+                  </div>
+                </div>
+              ) : (
+                <p className="text-slate-400 text-sm">No hay PDF del título cargado</p>
+              )}
+
+              <div className="relative bg-slate-700 rounded-lg p-6 border-2 border-dashed border-slate-600 hover:border-blue-500 transition cursor-pointer">
+                <div className="text-center">
+                  <svg className="mx-auto h-12 w-12 text-slate-400" fill="none" stroke="currentColor" viewBox="0 0 24 24">
+                    <path strokeLinecap="round" strokeLinejoin="round" strokeWidth="2" d="M7 16a4 4 0 01-.88-7.903A5 5 0 1115.9 6L16 6a5 5 0 011 9.9M15 13l-3-3m0 0l-3 3m3-3v12" />
+                  </svg>
+                  <p className="mt-2 text-sm text-slate-300">
+                    {selectedTitlePdf ? selectedTitlePdf.name : 'Haz clic para subir nuevo PDF'}
+                  </p>
+                  <input
+                    ref={titlePdfInput}
+                    type="file"
+                    accept=".pdf"
+                    onChange={(e) => handleTitlePdfChange(e.target.files?.[0] || null)}
+                    className="absolute inset-0 opacity-0 cursor-pointer"
+                  />
+                </div>
+              </div>
+            </div>
           </div>
 
-          <button
-            type="submit"
-            disabled={saving}
-            className="w-full py-3 bg-blue-600 hover:bg-blue-700 disabled:bg-blue-600/50 text-white font-semibold rounded-lg transition"
-          >
-            {saving ? 'Guardando...' : 'Guardar Cambios'}
-          </button>
+          {/* Botones */}
+          <div className="flex gap-4">
+            <button
+              type="submit"
+              disabled={saving}
+              className="flex-1 bg-blue-600 hover:bg-blue-700 disabled:bg-slate-600 text-white font-semibold py-3 px-6 rounded-lg transition"
+            >
+              {saving ? 'Guardando...' : 'Guardar Cambios'}
+            </button>
+            <button
+              type="button"
+              onClick={() => router.back()}
+              className="px-6 py-3 bg-slate-700 hover:bg-slate-600 text-white font-semibold rounded-lg transition"
+            >
+              Cancelar
+            </button>
+          </div>
         </form>
       </div>
     </div>
