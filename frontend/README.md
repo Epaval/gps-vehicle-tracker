@@ -90,4 +90,3 @@ npx prisma generate
 # Para correos 
 https://resend.com
 
-re_e9Qx6131_E7fKHpSERYMvm4qbX6MQhsun
