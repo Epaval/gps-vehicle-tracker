@@ -21,10 +21,19 @@ async function bootstrap() {
     prefix: '/uploads/',
   });
 
-  // Habilitar CORS
+  // ✅ CORS para desarrollo y producción
   app.enableCors({
-    origin: ['http://localhost:3001', 'http://localhost:3000'],
+    origin: [
+      'http://localhost:3000',
+      'http://localhost:3001',
+      'https://gps-frontend-dtt4.onrender.com',  // Frontend en Render
+      'https://gps-backend-4f1e.onrender.com',   // Backend mismo (WebSockets)
+      'https://gps.facdin.com',                   // Dominio futuro
+      'https://api.gps.facdin.com',               // API futura
+    ],
     credentials: true,
+    methods: ['GET', 'POST', 'PUT', 'PATCH', 'DELETE', 'OPTIONS'],
+    allowedHeaders: ['Content-Type', 'Authorization'],
   });
 
   const port = process.env.PORT || 3000;
