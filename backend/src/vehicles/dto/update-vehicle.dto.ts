@@ -1,4 +1,5 @@
-import { IsString, IsOptional, IsInt, IsBoolean } from 'class-validator';
+import { IsString, IsOptional, IsInt, IsBoolean, Min, Max } from 'class-validator';
+import { Type } from 'class-transformer';
 
 export class UpdateVehicleDto {
   @IsString()
@@ -9,7 +10,10 @@ export class UpdateVehicleDto {
   @IsOptional()
   model?: string;
 
+  @Type(() => Number)
   @IsInt()
+  @Min(1900)
+  @Max(2030)
   @IsOptional()
   year?: number;
 
