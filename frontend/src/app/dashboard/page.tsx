@@ -248,7 +248,7 @@ export default function DashboardPage() {
                     <div className="h-48 bg-slate-800 flex items-center justify-center overflow-hidden relative">
                       {firstPhoto ? (
                         <Image
-                          src={`http://localhost:3000${firstPhoto}`}
+                          src={`${process.env.NEXT_PUBLIC_API_URL}${firstPhoto}`}
                           alt={`${vehicle.brand} ${vehicle.model}`}
                           fill
                           className="object-cover"
