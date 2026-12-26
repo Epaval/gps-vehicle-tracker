@@ -1,9 +1,6 @@
-import { Controller, Post, Body, Param, Req, Get, UseGuards } from '@nestjs/common';
+import { Controller, Post, Get, Param, Body, Req, UseGuards } from '@nestjs/common';
 import { GpsService } from './gps.service';
 import { JwtAuthGuard } from '../auth/jwt-auth.guard';
-import { RolesGuard } from '../auth/roles.guard';
-import { Roles } from '../auth/roles.decorator'; // ⚠️ Importado desde el decorador
-import { Role } from '@prisma/client';
 
 @Controller('gps')
 @UseGuards(JwtAuthGuard)
@@ -12,28 +9,22 @@ export class GpsController {
 
   @Post(':vehicleId/request-otp')
   async requestOtp(@Param('vehicleId') vehicleId: string, @Req() req: any) {
-    const userId = req.user.id;
-    const clientIp = req.ip || '127.0.0.1';
-    
-    return this.gpsService.requestDownloadOtp(userId, vehicleId, clientIp);
+    return this.gpsService.requestOtp(vehicleId, req.user.id);
   }
 
   @Post(':vehicleId/download')
-  async downloadHistory(
-    @Param('vehicleId') vehicleId: string,
-    @Body() body: { code: string },
-    @Req() req: any,
-  ) {
-    const userId = req.user.id;
-    const clientIp = req.ip || '127.0.0.1';
-
-    return this.gpsService.downloadHistory(userId, vehicleId, body.code, clientIp);
+  async download(@Param('vehicleId') vehicleId: string, @Req() req: any, @Body() body: { code: string }) {
+    return this.gpsService.validateOtpAndDownload(vehicleId, req.user.id, body.code);
   }
 
   @Get('admin/queries')
-  @UseGuards(JwtAuthGuard, RolesGuard) // ⚠️ Ambos guards
-  @Roles(Role.ADMIN) // ⚠️ Decorador importado correctamente
-  async getAllQueries() {
-    return this.gpsService.getAllQueries();
+  async getAdminQueries() {
+    return this.gpsService.getAdminQueries();
+  }
+
+  // ✅ Endpoint para obtener última posición GPS
+  @Get(':vehicleId/latest')
+  async getLatestPosition(@Param('vehicleId') vehicleId: string, @Req() req: any) {
+    return this.gpsService.getLatestPosition(vehicleId, req.user.id);
   }
 }

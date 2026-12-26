@@ -13,35 +13,36 @@ enum Role {
 }
 
 model User {
-  id              String    @id @default(uuid())
-  role            Role      @default(USER)
-  firstName       String
-  secondName      String?
-  firstLastName   String
-  secondLastName  String?
-  email           String    @unique
-  username        String    @unique
-  phone           String    @unique
-  idNumber        String    @unique
-  birthDate       DateTime
-  passwordHash    String
-  emailVerified   Boolean   @default(false)
-  phoneVerified   Boolean   @default(false)
-  biometricValid  Boolean   @default(false)
-  
-  address         Address?
-  vehicles        Vehicle[]
-  documents       Document[]
-  otps            Otp[] 
-  gpsQueries      GpsQuery[]
-  createdAt       DateTime  @default(now())
-  updatedAt       DateTime  @updatedAt
+  id             String   @id @default(uuid())
+  role           Role     @default(USER)
+  firstName      String
+  secondName     String?
+  firstLastName  String
+  secondLastName String?
+  email          String   @unique
+  username       String   @unique
+  phone          String   @unique
+  idNumber       String   @unique
+  birthDate      DateTime
+  passwordHash   String
+  emailVerified  Boolean  @default(false)
+  phoneVerified  Boolean  @default(false)
+  biometricValid Boolean  @default(false)
+
+  address    Address?
+  vehicles   Vehicle[]
+  documents  Document[]
+  otps       Otp[]
+  gpsQueries GpsQuery[]
+  createdAt  DateTime   @default(now())
+  updatedAt  DateTime   @updatedAt
+  invitationsSent Invitation[] @relation("InvitationsSent")
 }
 
 model Address {
-  id           String  @id @default(uuid())
-  userId       String  @unique
-  user         User    @relation(fields: [userId], references: [id], onDelete: Cascade)
+  id           String   @id @default(uuid())
+  userId       String   @unique
+  user         User     @relation(fields: [userId], references: [id], onDelete: Cascade)
   country      String
   state        String
   city         String
@@ -55,22 +56,25 @@ model Address {
 }
 
 model Vehicle {
-  id              String   @id @default(uuid())
-  userId          String
-  user            User     @relation(fields: [userId], references: [id], onDelete: Cascade)
-  brand           String
-  model           String
-  year            Int
-  color           String
-  plate           String   @unique
-  engineSerial    String   @unique
-  chassisSerial   String   @unique
-  isActive        Boolean  @default(true)
-  
-  photos          VehiclePhoto[]
-  insurance       Insurance?
-  createdAt       DateTime @default(now())
-  updatedAt       DateTime @updatedAt
+  id            String  @id @default(uuid())
+  userId        String
+  user          User    @relation(fields: [userId], references: [id], onDelete: Cascade)
+  brand         String
+  model         String
+  year          Int
+  color         String
+  plate         String  @unique
+  engineSerial  String  @unique
+  chassisSerial String  @unique
+  simNumber     String? @unique 
+  gpsPosition   GpsPosition[]
+  isActive      Boolean @default(true)
+
+  photos     VehiclePhoto[]
+  insurance  Insurance?
+  gpsQueries GpsQuery[]
+  createdAt  DateTime       @default(now())
+  updatedAt  DateTime       @updatedAt
 }
 
 model VehiclePhoto {
@@ -80,7 +84,7 @@ model VehiclePhoto {
   type      String
   fileUrl   String
   createdAt DateTime @default(now())
-  
+
   @@unique([vehicleId, type])
 }
 
@@ -92,7 +96,7 @@ model Insurance {
   contractNumber  String
   expirationDate  DateTime
   contractPdfUrl  String
-  contractPdfHash String   
+  contractPdfHash String
   isActive        Boolean  @default(true)
   createdAt       DateTime @default(now())
   updatedAt       DateTime @updatedAt
@@ -105,7 +109,7 @@ model Document {
   type      String
   fileUrl   String
   createdAt DateTime @default(now())
-  
+
   @@index([userId, type])
 }
 
@@ -114,7 +118,7 @@ model Otp {
   userId    String
   user      User     @relation(fields: [userId], references: [id], onDelete: Cascade)
   code      String
-  purpose   String   // ej: "DOWNLOAD_GPS"
+  purpose   String
   expiresAt DateTime
   used      Boolean  @default(false)
   createdAt DateTime @default(now())
@@ -125,7 +129,71 @@ model GpsQuery {
   userId    String
   user      User     @relation(fields: [userId], references: [id], onDelete: Cascade)
   vehicleId String
-  action    String   // "VIEW_LOCATION" o "DOWNLOAD_LOG"
+  vehicle   Vehicle  @relation(fields: [vehicleId], references: [id], onDelete: Cascade)
+  action    String
   ip        String?
+  lat       Float?   // ⚠️ AGREGAR
+  lng       Float?   // ⚠️ AGREGAR
+  speed     Float?   // ⚠️ AGREGAR
   createdAt DateTime @default(now())
+}
+
+model GpsPosition {
+  id        String   @id @default(uuid())
+  vehicleId String
+  vehicle   Vehicle  @relation(fields: [vehicleId], references: [id], onDelete: Cascade)
+  lat       Float
+  lng       Float
+  speed     Float    @default(0)
+  timestamp DateTime @default(now())
+  source    String   @default("simulator") // "simulator", "device", "mobile"
+
+  @@index([vehicleId, timestamp])
+}
+
+model ContactLead {
+  id        String   @id @default(uuid())
+  name      String
+  email     String
+  phone     String
+  company   String?
+  message   String
+  status    String   @default("NEW") // NEW, CONTACTED, CONVERTED, REJECTED
+  createdAt DateTime @default(now())
+  updatedAt DateTime @updatedAt
+
+  @@index([email])
+  @@index([status])
+}
+
+model Invitation {
+  id              String    @id @default(uuid())
+  email           String    @unique
+  token           String    @unique @default(uuid())
+  clientType      String    @default("INDIVIDUAL") // INDIVIDUAL o COMPANY
+  
+  // Campos comunes
+  firstName       String
+  secondName      String?
+  firstLastName   String
+  secondLastName  String?
+  phone           String
+  idNumber        String
+  birthDate       String
+  
+  // Campos solo para empresa
+  companyName     String?
+  companyRif      String?
+  
+  status          String    @default("PENDING")
+  invitedById     String
+  invitedBy       User      @relation("InvitationsSent", fields: [invitedById], references: [id])
+  createdAt       DateTime  @default(now())
+  expiresAt       DateTime
+  acceptedAt      DateTime?
+
+  @@index([token])
+  @@index([email])
+  @@index([status])
+  @@index([clientType])
 }

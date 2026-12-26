@@ -1,9 +1,11 @@
-import { Controller, Post, Body, UseInterceptors, UploadedFiles, Req, Get } from '@nestjs/common';
+import { Controller, Post, Body, UseInterceptors, UploadedFiles, Req, Get, UseGuards, Patch, Param } from '@nestjs/common';
 import { FileFieldsInterceptor } from '@nestjs/platform-express';
 import { diskStorage } from 'multer';
 import { extname } from 'path';
 import { VehiclesService } from './vehicles.service';
 import { CreateVehicleDto } from './dto/create-vehicle.dto';
+import { UpdateVehicleDto } from './dto/update-vehicle.dto';
+import { JwtAuthGuard } from '../auth/jwt-auth.guard';
 
 const storage = diskStorage({
   destination: './uploads',
@@ -15,8 +17,9 @@ const storage = diskStorage({
 });
 
 @Controller('vehicles')
+@UseGuards(JwtAuthGuard)
 export class VehiclesController {
-  constructor(private readonly vehiclesService: VehiclesService) {} // ⚠️ Esta línea es crucial
+  constructor(private readonly vehiclesService: VehiclesService) {}
 
   @Post()
   @UseInterceptors(
@@ -44,7 +47,7 @@ export class VehiclesController {
       photo_5?: Express.Multer.File[];
     },
   ) {
-    const userId = req.user?.id || '5d1e0a02-21b8-4589-ac14-aed5708da0cd';
+    const userId = req.user.id;
 
     const allFiles: Express.Multer.File[] = [];
     Object.values(files).forEach((fileArray) => {
@@ -56,10 +59,18 @@ export class VehiclesController {
     return this.vehiclesService.create(userId, createVehicleDto, allFiles);
   }
 
-  // ✅ Endpoint para listar vehículos del usuario
   @Get('my-vehicles')
   async findAllByUser(@Req() req: any) {
-    const userId = req.user?.id || '5d1e0a02-21b8-4589-ac14-aed5708da0cd';
-    return this.vehiclesService.findAllByUser(userId);
+    return this.vehiclesService.findAllByUser(req.user.id);
+  }
+
+  // ✅ Endpoint para editar vehículo
+  @Patch(':vehicleId')
+  async update(
+    @Param('vehicleId') vehicleId: string,
+    @Req() req: any,
+    @Body() updateVehicleDto: UpdateVehicleDto,
+  ) {
+    return this.vehiclesService.update(vehicleId, req.user.id, updateVehicleDto);
   }
 }

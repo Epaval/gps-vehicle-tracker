@@ -6,14 +6,13 @@ import { JwtModule } from '@nestjs/jwt';
 import { PassportModule } from '@nestjs/passport';
 import { JwtStrategy } from './jwt.strategy';
 
-@Global() // Hace que este módulo esté disponible en toda la app
+@Global()
 @Module({
   imports: [
     UsersModule,
-    // ⚠️ CRUCIAL: register() provee el AuthModuleOptions que el guard necesita
     PassportModule.register({ defaultStrategy: 'jwt' }),
     JwtModule.register({
-      secret: process.env.JWT_SECRET || 'super-secret-key-change-in-production',
+      secret: process.env.JWT_SECRET || 'super_secret_jwt_key_change_in_production_2026', // ⚠️ DEBE COINCIDIR CON .env
       signOptions: { expiresIn: '15m' },
     }),
   ],

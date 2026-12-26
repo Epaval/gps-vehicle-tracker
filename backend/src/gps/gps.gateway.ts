@@ -1,9 +1,10 @@
 import { WebSocketGateway, WebSocketServer, SubscribeMessage, ConnectedSocket, MessageBody } from '@nestjs/websockets';
 import { Server, Socket } from 'socket.io';
+import { PrismaService } from '../prisma/prisma.service';
 
 @WebSocketGateway({
   cors: {
-    origin: 'http://localhost:3001', // Permite conexiones desde tu frontend
+    origin: ['http://localhost:3001', 'http://192.168.1.106:3001'],
     credentials: true,
   },
 })
@@ -11,21 +12,36 @@ export class GpsGateway {
   @WebSocketServer()
   server: Server;
 
-  // 1. Cuando un usuario abre el mapa, se une a una "sala" específica del vehículo
+  constructor(private readonly prisma: PrismaService) {} // ⚠️ CRÍTICO
+
   @SubscribeMessage('join-vehicle')
   handleJoin(@ConnectedSocket() client: Socket, @MessageBody() vehicleId: string) {
     client.join(`vehicle_${vehicleId}`);
-    console.log(`📡 Cliente conectado y escuchando al vehículo: ${vehicleId}`);
+    console.log(`📡 Cliente conectado al vehículo: ${vehicleId}`);
   }
 
-  // 2. Cuando el dispositivo GPS (o el simulador) envía una nueva ubicación
-  @SubscribeMessage('update-location')
-  handleLocation(@MessageBody() data: { vehicleId: string; lat: number; lng: number; speed: number }) {
-    console.log(`📍 Nueva ubicación recibida para ${data.vehicleId}:`, data);
+@SubscribeMessage('update-location')
+async handleLocation(
+  @MessageBody() data: { vehicleId: string; lat: number; lng: number; speed: number }
+) {
+  console.log(`📍 GPS recibido:`, data);
 
-    // 3. Reenviar esa ubicación a TODOS los que estén viendo ese vehículo en el mapa
-    this.server.to(`vehicle_${data.vehicleId}`).emit('location-update', data);
-    
-    // Opcional: Aquí también podrías guardar en Prisma si quieres historial en tiempo real
+  try {
+    await this.prisma.gpsPosition.create({
+      data: {
+        vehicleId: data.vehicleId,
+        lat: data.lat,
+        lng: data.lng,
+        speed: data.speed,
+        source: 'simulator',
+      },
+    });
+    console.log(`✅ Posición guardada en BD para ${data.vehicleId}`);
+  } catch (error: unknown) { // ⚠️ Tipar como unknown
+    const message = error instanceof Error ? error.message : String(error);
+    console.error('❌ Error guardando posición GPS:', message);
   }
+
+  this.server.to(`vehicle_${data.vehicleId}`).emit('location-update', data);
+}
 }

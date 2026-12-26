@@ -96,13 +96,21 @@ export default function LoginPage() {
           </button>
         </form>
 
-        <div className="mt-6 text-center">
-          <p className="text-blue-200 text-sm">
-            ¿No tienes cuenta?{' '}
-            <a href="/register" className="text-blue-400 hover:text-blue-300 font-medium">
-              Regístrate aquí
-            </a>
-          </p>
+          <div className="mt-6 text-center">
+        <p className="text-blue-200 text-sm">
+          ¿No tienes cuenta?{' '}
+          <a href="/#contacto" className="text-blue-400 hover:text-blue-300 font-medium">
+            Solicita acceso
+          </a>
+        </p>
+      </div>
+          <div className="text-center mt-4">
+          <a
+            href="/forgot-password"
+            className="text-sm text-blue-300 hover:text-white transition"
+          >
+            ¿Olvidaste tu contraseña?
+          </a>
         </div>
       </div>
     </div>

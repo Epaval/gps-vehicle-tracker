@@ -1,38 +1,58 @@
-import { IsString, IsEmail, IsOptional, IsDateString, MinLength, Matches } from 'class-validator';
+import { 
+  IsEmail, 
+  IsNotEmpty, 
+  IsString, 
+  MinLength, 
+  MaxLength, 
+  Matches,
+  IsOptional 
+} from 'class-validator';
 
 export class RegisterDto {
   @IsString()
+  @IsNotEmpty()
   firstName: string;
 
-  @IsOptional()
   @IsString()
+  @IsOptional()
   secondName?: string;
 
   @IsString()
+  @IsNotEmpty()
   firstLastName: string;
 
-  @IsOptional()
   @IsString()
+  @IsOptional()
   secondLastName?: string;
 
-  @IsEmail()
+  @IsEmail({}, { message: 'El email no es válido' })
   email: string;
 
   @IsString()
-  @MinLength(3)
+  @IsNotEmpty()
   username: string;
 
   @IsString()
-  @Matches(/^\+?[0-9]{10,15}$/, { message: 'Teléfono inválido' })
+  @IsNotEmpty()
   phone: string;
 
   @IsString()
+  @IsNotEmpty()
   idNumber: string;
 
-  @IsDateString()
-  birthDate: string;
-
   @IsString()
-  @MinLength(6)
+  @IsNotEmpty()
+  birthDate: string; // Se puede mejorar con @IsDateString() si se prefiere
+
+  // ✅ VALIDACIÓN ESTRICTA DE CONTRASEÑA
+  @IsString()
+  @MinLength(8, { message: 'La contraseña debe tener al menos 8 caracteres' })
+  @MaxLength(15, { message: 'La contraseña no puede tener más de 15 caracteres' })
+  @Matches(
+    /^(?=.*[a-z])(?=.*[A-Z])(?=.*\d)(?=.*[!@#$%^&*(),.?":{}|<>_\-+=\[\]\\\/`~;'])[A-Za-z\d!@#$%^&*(),.?":{}|<>_\-+=\[\]\\\/`~;']{8,15}$/,
+    {
+      message: 'La contraseña debe tener entre 8 y 15 caracteres, incluir al menos una mayúscula, una minúscula, un número y un carácter especial (!@#$...)',
+    }
+  )
   password: string;
 }

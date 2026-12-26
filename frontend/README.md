@@ -1,36 +1,93 @@
-This is a [Next.js](https://nextjs.org) project bootstrapped with [`create-next-app`](https://nextjs.org/docs/app/api-reference/cli/create-next-app).
+Verificar que Docker esté corriendo
+docker ps
 
-## Getting Started
+Levantar contenedor PostgreSQL
+docker start gps-postgres 2>/dev/null || docker run -d \
+  --name gps-postgres \
+  -e POSTGRES_USER=gps_user \
+  -e POSTGRES_PASSWORD=gps_password_2026 \
+  -e POSTGRES_DB=gps_tracker \
+  -p 5435:5432 \
+  -v gps_data:/var/lib/postgresql/data \
+  postgres:16-alpine
 
-First, run the development server:
+Verificar que esté corriendo
+docker ps | grep gps-postgres
 
-```bash
-npm run dev
-# or
-yarn dev
-# or
-pnpm dev
-# or
-bun dev
-```
+Verificar conexión a la base de datos
+docker exec -it gps-postgres psql -U gps_user -d gps_tracker -c "\dt"
 
-Open [http://localhost:3000](http://localhost:3000) with your browser to see the result.
+Iniciar el backend
+npm run start
 
-You can start editing the page by modifying `app/page.tsx`. The page auto-updates as you edit the file.
 
-This project uses [`next/font`](https://nextjs.org/docs/app/building-your-application/optimizing/fonts) to automatically optimize and load [Geist](https://vercel.com/font), a new font family for Vercel.
+Verificar con curl
+curl -I http://localhost:3000
+curl -s http://localhost:3000/vehicles/my-vehicles
 
-## Learn More
+Arrancar el Frontend
+cd /home/julio-perez/Datos/Proyectos/gps-vehicle-tracker/frontend
 
-To learn more about Next.js, take a look at the following resources:
+Iniciar el frontend
+npm run dev -- -H 0.0.0.0
 
-- [Next.js Documentation](https://nextjs.org/docs) - learn about Next.js features and API.
-- [Learn Next.js](https://nextjs.org/learn) - an interactive Next.js tutorial.
+Verificar base de datos
+# Ver tablas
+docker exec -it gps-postgres psql -U gps_user -d gps_tracker -c "\dt"
 
-You can check out [the Next.js GitHub repository](https://github.com/vercel/next.js) - your feedback and contributions are welcome!
+# Ver vehículos registrados
+docker exec -it gps-postgres psql -U gps_user -d gps_tracker -c 'SELECT id, brand, model, plate, "simNumber" FROM "Vehicle";'
 
-## Deploy on Vercel
+# Ver posiciones GPS
+docker exec -it gps-postgres psql -U gps_user -d gps_tracker -c 'SELECT COUNT(*) FROM "GpsPosition";'
 
-The easiest way to deploy your Next.js app is to use the [Vercel Platform](https://vercel.com/new?utm_medium=default-template&filter=next.js&utm_source=create-next-app&utm_campaign=create-next-app-readme) from the creators of Next.js.
 
-Check out our [Next.js deployment documentation](https://nextjs.org/docs/app/building-your-application/deploying) for more details.
+El puerto 3000 está en uso
+# Matar procesos que usen el puerto 3000
+fuser -k 3000/tcp
+
+# O matar todos los procesos Nest
+pkill -f "nest start"
+
+# Matar procesos Next.js
+pkill -f "next dev"
+
+
+PostgreSQL no responde
+# Reiniciar contenedor
+docker restart gps-postgres
+
+# Ver logs del contenedor
+docker logs gps-postgres
+
+# Verificar que esté corriendo
+docker ps | grep gps-postgres
+
+
+
+
+Limpiar todo y empezar de cero
+# Detener contenedores
+docker stop gps-postgres
+docker rm gps-postgres
+docker volume rm gps_data
+
+# Recrear desde cero
+docker run -d \
+  --name gps-postgres \
+  -e POSTGRES_USER=gps_user \
+  -e POSTGRES_PASSWORD=gps_password_2026 \
+  -e POSTGRES_DB=gps_tracker \
+  -p 5435:5432 \
+  -v gps_data:/var/lib/postgresql/data \
+  postgres:16-alpine
+
+# Aplicar migraciones
+cd /home/julio-perez/Datos/Proyectos/gps-vehicle-tracker/backend
+npx prisma migrate dev --name init
+npx prisma generate
+
+# Para correos 
+https://resend.com
+
+re_e9Qx6131_E7fKHpSERYMvm4qbX6MQhsun

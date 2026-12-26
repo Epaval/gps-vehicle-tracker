@@ -8,9 +8,10 @@ export default function NewVehiclePage() {
   const [loading, setLoading] = useState(false);
   const [error, setError] = useState('');
   const [success, setSuccess] = useState('');
+  const [isClient, setIsClient] = useState(false);
 
-  // 1. Validar sesión al montar el componente
   useEffect(() => {
+    setIsClient(true);
     const token = localStorage.getItem('accessToken');
     if (!token) {
       router.push('/login');
@@ -25,6 +26,7 @@ export default function NewVehiclePage() {
     plate: '',
     engineSerial: '',
     chassisSerial: '',
+    simNumber: '', 
   });
 
   const [files, setFiles] = useState({
@@ -46,7 +48,6 @@ export default function NewVehiclePage() {
   const handleFileChange = (key: string, file: File | null) => {
     setFiles({ ...files, [key]: file });
 
-    // Generar preview para imágenes
     if (file && key.startsWith('photo_')) {
       const reader = new FileReader();
       reader.onloadend = () => {
@@ -72,12 +73,10 @@ export default function NewVehiclePage() {
 
       const formDataToSend = new FormData();
       
-      // Agregar campos de texto
       Object.entries(formData).forEach(([key, value]) => {
-        formDataToSend.append(key, value);
+        if (value) formDataToSend.append(key, value);
       });
 
-      // Agregar archivos
       Object.entries(files).forEach(([key, file]) => {
         if (file) {
           formDataToSend.append(key, file);
@@ -92,7 +91,6 @@ export default function NewVehiclePage() {
         body: formDataToSend,
       });
 
-      // 2. Validar respuesta de autenticación
       if (res.status === 401) {
         localStorage.clear();
         router.push('/login');
@@ -126,6 +124,8 @@ export default function NewVehiclePage() {
     photo_5: 'Foto Lateral Derecha',
   };
 
+  if (!isClient) return null;
+
   return (
     <div className="min-h-screen bg-gradient-to-br from-slate-900 via-blue-900 to-slate-900 px-4 py-8">
       <div className="max-w-4xl mx-auto">
@@ -137,7 +137,7 @@ export default function NewVehiclePage() {
             ← Volver
           </button>
           <h1 className="text-3xl font-bold text-white">Registrar Nuevo Vehículo</h1>
-          <p className="text-blue-200 mt-1">Completa los datos y sube las fotos requeridas</p>
+          <p className="text-blue-200 mt-1">Completa los datos del vehículo y el equipo GPS</p>
         </div>
 
         {error && (
@@ -196,6 +196,37 @@ export default function NewVehiclePage() {
               <label className="block text-sm font-medium text-blue-100 mb-1">Serial de Chasis *</label>
               <input type="text" name="chassisSerial" required value={formData.chassisSerial} onChange={handleChange}
                 className="w-full px-4 py-2 bg-white/5 border border-white/20 rounded-lg text-white placeholder-blue-200/50 focus:outline-none focus:ring-2 focus:ring-blue-500 uppercase" placeholder="CHS-123456" />
+            </div>
+          </div>
+
+          {/* ⚠️ NUEVO CAMPO: Número SIM del equipo GPS */}
+          <div className="border-t border-white/10 pt-6">
+            <h3 className="text-lg font-semibold text-white mb-4">📡 Equipo GPS</h3>
+            <div className="grid grid-cols-1 md:grid-cols-2 gap-4">
+              <div>
+                <label className="block text-sm font-medium text-blue-100 mb-1">
+                  Número SIM del equipo GPS *
+                </label>
+                <input 
+                  type="text" 
+                  name="simNumber" 
+                  required 
+                  value={formData.simNumber} 
+                  onChange={handleChange}
+                  className="w-full px-4 py-2 bg-white/5 border border-white/20 rounded-lg text-white placeholder-blue-200/50 focus:outline-none focus:ring-2 focus:ring-blue-500" 
+                  placeholder="0424-4388859" 
+                />
+                <p className="text-xs text-blue-200 mt-1">
+                  Número de la SIM card asignado por la operadora (Digitel, Movistar, Movilnet)
+                </p>
+              </div>
+              <div className="flex items-end">
+                <div className="bg-blue-500/20 border border-blue-500/50 rounded-lg p-4">
+                  <p className="text-sm text-blue-200">
+                    💡 Este número identifica el dispositivo GPS en la red celular y permite recibir datos en tiempo real.
+                  </p>
+                </div>
+              </div>
             </div>
           </div>
 

@@ -1,4 +1,4 @@
-import { Injectable } from '@nestjs/common';
+import { Injectable, UnauthorizedException } from '@nestjs/common';
 import { PassportStrategy } from '@nestjs/passport';
 import { ExtractJwt, Strategy } from 'passport-jwt';
 
@@ -8,7 +8,7 @@ export class JwtStrategy extends PassportStrategy(Strategy) {
     super({
       jwtFromRequest: ExtractJwt.fromAuthHeaderAsBearerToken(),
       ignoreExpiration: false,
-      secretOrKey: process.env.JWT_SECRET || 'tu_secreto_super_seguro_cambialo_en_produccion',
+      secretOrKey: process.env.JWT_SECRET || 'super_secret_jwt_key_change_in_production_2026', // ⚠️ DEBE COINCIDIR CON .env
     });
   }
 
@@ -16,7 +16,7 @@ export class JwtStrategy extends PassportStrategy(Strategy) {
     return { 
       id: payload.sub, 
       username: payload.username,
-      role: payload.role, // ⚠️ AGREGA ESTA LÍNEA
+      role: payload.role,
     };
   }
 }
