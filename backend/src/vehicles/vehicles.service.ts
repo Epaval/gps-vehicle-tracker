@@ -129,11 +129,11 @@ export class VehiclesService {
       }
 
       if (newTitlePdf) {
-        const oldDocs = vehicle.documents.filter((d) => d.type === 'TITULO_PDF');
+        const oldDocs = (vehicle as any).documents.filter((d: any) => d.type === 'TITULO_PDF');
         for (const doc of oldDocs) {
           await this.imageKit.deleteFile(doc.fileUrl);
         }
-        await this.prisma.document.deleteMany({ where: { id: { in: oldDocs.map((d) => d.id) } } });
+        await this.prisma.document.deleteMany({ where: { id: { in: oldDocs.map((d: any) => d.id) } } });
         
         const titlePdfUrl = await this.imageKit.uploadFile(newTitlePdf);
         await this.prisma.document.create({
