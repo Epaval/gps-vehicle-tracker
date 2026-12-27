@@ -70,11 +70,20 @@ export class ImageKitService {
       
       console.log(`🗑️ Eliminando archivo de ImageKit: ${path}`);
       
-      await this.imagekit.deleteFile(path);
-      console.log(`✅ Archivo eliminado: ${path}`);
+      const result = await this.imagekit.deleteFile(path);
+      console.log(`✅ Archivo eliminado: ${path}`, result);
     } catch (error) {
-      const message = error instanceof Error ? error.message : String(error);
-      console.warn(`⚠️ No se pudo borrar de ImageKit: ${fileUrl} - ${message}`);
+      // Extraer mensaje del error correctamente
+      let errorMsg = 'Error desconocido';
+      if (error instanceof Error) {
+        errorMsg = error.message;
+      } else if (typeof error === 'object') {
+        errorMsg = JSON.stringify(error);
+      } else {
+        errorMsg = String(error);
+      }
+      console.warn(`⚠️ No se pudo borrar de ImageKit: ${fileUrl}`);
+      console.warn(`   Error: ${errorMsg}`);
     }
   }
 }
