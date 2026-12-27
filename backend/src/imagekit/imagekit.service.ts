@@ -41,8 +41,9 @@ export class ImageKitService {
       console.log(`✅ Archivo subido: ${response.url}`);
       return response.url;
     } catch (error) {
-      console.error('❌ Error subiendo a ImageKit:', error);
-      throw new BadRequestException(`Error al subir el archivo: ${error.message}`);
+      const message = error instanceof Error ? error.message : String(error);
+      console.error('❌ Error subiendo a ImageKit:', message);
+      throw new BadRequestException(`Error al subir el archivo: ${message}`);
     }
   }
 
