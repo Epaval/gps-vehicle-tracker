@@ -1,21 +1,12 @@
 import { Controller, Post, Body, UseInterceptors, UploadedFiles, Req, Get, UseGuards, Patch, Param, Delete } from '@nestjs/common';
 import { FileFieldsInterceptor } from '@nestjs/platform-express';
-import { diskStorage } from 'multer';
-import { extname, join } from 'path';
-import { existsSync, unlinkSync } from 'fs';
+import { memoryStorage } from 'multer';
 import { VehiclesService } from './vehicles.service';
 import { CreateVehicleDto } from './dto/create-vehicle.dto';
 import { UpdateVehicleDto } from './dto/update-vehicle.dto';
 import { JwtAuthGuard } from '../auth/jwt-auth.guard';
 
-const storage = diskStorage({
-  destination: './uploads',
-  filename: (req, file, cb) => {
-    const uniqueSuffix = Date.now() + '-' + Math.round(Math.random() * 1e9);
-    const ext = extname(file.originalname);
-    cb(null, `${file.fieldname}-${uniqueSuffix}${ext}`);
-  },
-});
+const storage = memoryStorage();
 
 @Controller('vehicles')
 @UseGuards(JwtAuthGuard)
@@ -65,7 +56,6 @@ export class VehiclesController {
     return this.vehiclesService.findAllByUser(req.user.id);
   }
 
-  // ✅ Endpoint para editar vehículo (ahora acepta archivos)
   @Patch(':vehicleId')
   @UseInterceptors(
     FileFieldsInterceptor(
@@ -105,7 +95,6 @@ export class VehiclesController {
     return this.vehiclesService.update(vehicleId, userId, updateVehicleDto, allFiles);
   }
 
-  // ✅ Endpoint para eliminar un archivo específico
   @Delete(':vehicleId/files/:filename')
   async deleteFile(
     @Param('vehicleId') vehicleId: string,
@@ -113,19 +102,7 @@ export class VehiclesController {
     @Req() req: any,
   ) {
     const userId = req.user.id;
-    const filepath = join(__dirname, '..', '..', 'uploads', filename);
-
-    // Verificar que el archivo existe
-    if (!existsSync(filepath)) {
-      return { message: 'Archivo no encontrado' };
-    }
-
-    // Eliminar archivo físico
-    unlinkSync(filepath);
-
-    // Eliminar referencia en la base de datos
     await this.vehiclesService.removeFileReference(vehicleId, userId, filename);
-
     return { message: 'Archivo eliminado exitosamente' };
   }
 }
