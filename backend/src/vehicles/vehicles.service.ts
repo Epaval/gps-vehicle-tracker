@@ -27,7 +27,6 @@ export class VehiclesService {
       throw new ConflictException('La placa, los seriales o el número SIM ya están registrados en el sistema');
     }
 
-    // Subir fotos a ImageKit
     const photoFiles = files.filter((f) => f.fieldname.startsWith('photo_'));
     const photoUrls = await this.imageKit.uploadFiles(photoFiles);
     
@@ -36,7 +35,6 @@ export class VehiclesService {
       fileUrl: photoUrls[index],
     }));
 
-    // Subir PDF del título a ImageKit
     const titleFile = files.find((f) => f.fieldname === 'title_pdf');
     let titlePdfUrl: string | null = null;
     if (titleFile) {
@@ -68,6 +66,7 @@ export class VehiclesService {
         await tx.document.create({
           data: {
             userId,
+            vehicleId: vehicle.id,
             type: 'TITULO_PDF',
             fileUrl: titlePdfUrl,
           },
@@ -81,14 +80,18 @@ export class VehiclesService {
   async findAllByUser(userId: string) {
     return this.prisma.vehicle.findMany({
       where: { userId },
-      include: { photos: true, insurance: true },
+      include: { 
+        photos: true, 
+        insurance: true,
+        documents: true,
+      },
     });
   }
 
   async update(vehicleId: string, userId: string, updateVehicleDto: UpdateVehicleDto, files?: Express.Multer.File[]) {
     const vehicle = await this.prisma.vehicle.findFirst({
       where: { id: vehicleId, userId },
-      include: { photos: true },
+      include: { photos: true, documents: true },
     });
 
     if (!vehicle) {
@@ -111,14 +114,11 @@ export class VehiclesService {
       const newTitlePdf = files.find((f) => f.fieldname === 'title_pdf');
 
       if (newPhotos.length > 0) {
-        // Borrar fotos viejas de ImageKit
         for (const photo of vehicle.photos) {
           await this.imageKit.deleteFile(photo.fileUrl);
         }
-        // Borrar registros viejos
         await this.prisma.vehiclePhoto.deleteMany({ where: { vehicleId } });
         
-        // Subir nuevas fotos
         const photoUrls = await this.imageKit.uploadFiles(newPhotos);
         updateData.photos = {
           create: newPhotos.map((f, index) => ({
@@ -129,20 +129,17 @@ export class VehiclesService {
       }
 
       if (newTitlePdf) {
-        // Borrar PDF viejo de ImageKit
-        const oldDocs = await this.prisma.document.findMany({
-          where: { userId, type: 'TITULO_PDF' },
-        });
+        const oldDocs = vehicle.documents.filter((d) => d.type === 'TITULO_PDF');
         for (const doc of oldDocs) {
           await this.imageKit.deleteFile(doc.fileUrl);
         }
-        await this.prisma.document.deleteMany({ where: { userId, type: 'TITULO_PDF' } });
+        await this.prisma.document.deleteMany({ where: { id: { in: oldDocs.map((d) => d.id) } } });
         
-        // Subir nuevo PDF
         const titlePdfUrl = await this.imageKit.uploadFile(newTitlePdf);
         await this.prisma.document.create({
           data: {
             userId,
+            vehicleId: vehicle.id,
             type: 'TITULO_PDF',
             fileUrl: titlePdfUrl,
           },
@@ -153,7 +150,7 @@ export class VehiclesService {
     return this.prisma.vehicle.update({
       where: { id: vehicleId },
       data: updateData,
-      include: { photos: true, insurance: true },
+      include: { photos: true, insurance: true, documents: true },
     });
   }
 
