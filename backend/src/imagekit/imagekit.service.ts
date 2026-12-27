@@ -5,31 +5,44 @@ import ImageKit from 'imagekit';
 @Injectable()
 export class ImageKitService {
   private imagekit: ImageKit;
+  private urlEndpoint: string;
 
   constructor(private configService: ConfigService) {
     const publicKey = this.configService.get<string>('IMAGEKIT_PUBLIC_KEY') || '';
     const privateKey = this.configService.get<string>('IMAGEKIT_PRIVATE_KEY') || '';
-    const urlEndpoint = this.configService.get<string>('IMAGEKIT_URL_ENDPOINT') || '';
+    this.urlEndpoint = this.configService.get<string>('IMAGEKIT_URL_ENDPOINT') || '';
+
+    if (!publicKey || !privateKey || !this.urlEndpoint) {
+      console.warn('⚠️ ImageKit: Variables de entorno no configuradas completamente');
+    }
 
     this.imagekit = new ImageKit({
       publicKey,
       privateKey,
-      urlEndpoint,
+      urlEndpoint: this.urlEndpoint,
     });
   }
 
   async uploadFile(file: Express.Multer.File): Promise<string> {
     try {
+      console.log(`📤 Subiendo archivo: ${file.originalname}, tamaño: ${file.size} bytes`);
+      console.log(`📦 Buffer disponible: ${file.buffer ? file.buffer.length : 0} bytes`);
+
+      if (!file.buffer || file.buffer.length === 0) {
+        throw new BadRequestException('El archivo está vacío o no se pudo leer el buffer');
+      }
+
       const response = await this.imagekit.upload({
         file: file.buffer,
         fileName: `${Date.now()}-${file.originalname.replace(/\s+/g, '_')}`,
         folder: '/gps-vehicles',
       });
 
+      console.log(`✅ Archivo subido: ${response.url}`);
       return response.url;
     } catch (error) {
-      console.error('Error subiendo a ImageKit:', error);
-      throw new BadRequestException('Error al subir el archivo a ImageKit');
+      console.error('❌ Error subiendo a ImageKit:', error);
+      throw new BadRequestException(`Error al subir el archivo: ${error.message}`);
     }
   }
 
@@ -44,10 +57,14 @@ export class ImageKitService {
 
   async deleteFile(fileUrl: string): Promise<void> {
     try {
-      if (!fileUrl) return;
+      if (!fileUrl || !fileUrl.includes('ik.imagekit.io')) {
+        console.warn(`⚠️ No es URL de ImageKit: ${fileUrl}`);
+        return;
+      }
       const parts = fileUrl.split('/');
       const fileId = parts[parts.length - 1];
       await this.imagekit.deleteFile(fileId);
+      console.log(`🗑️ Archivo eliminado de ImageKit: ${fileId}`);
     } catch (error) {
       console.warn('No se pudo borrar de ImageKit:', fileUrl);
     }

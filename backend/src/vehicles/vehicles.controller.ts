@@ -24,7 +24,7 @@ export class VehiclesController {
         { name: 'photo_4', maxCount: 1 },
         { name: 'photo_5', maxCount: 1 },
       ],
-      { storage }
+      { storage, limits: { fileSize: 5 * 1024 * 1024 } }
     ),
   )
   async create(
@@ -48,6 +48,8 @@ export class VehiclesController {
       }
     });
 
+    console.log(`📥 Creando vehículo con ${allFiles.length} archivos`);
+
     return this.vehiclesService.create(userId, createVehicleDto, allFiles);
   }
 
@@ -67,7 +69,7 @@ export class VehiclesController {
         { name: 'photo_4', maxCount: 1 },
         { name: 'photo_5', maxCount: 1 },
       ],
-      { storage }
+      { storage, limits: { fileSize: 5 * 1024 * 1024 } }
     ),
   )
   async update(
@@ -91,6 +93,8 @@ export class VehiclesController {
         allFiles.push(...fileArray);
       }
     });
+
+    console.log(`📥 Actualizando vehículo ${vehicleId} con ${allFiles.length} archivos`);
 
     return this.vehiclesService.update(vehicleId, userId, updateVehicleDto, allFiles);
   }
