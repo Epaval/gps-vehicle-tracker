@@ -7,10 +7,14 @@ export class ImageKitService {
   private imagekit: ImageKit;
 
   constructor(private configService: ConfigService) {
+    const publicKey = this.configService.get<string>('IMAGEKIT_PUBLIC_KEY') || '';
+    const privateKey = this.configService.get<string>('IMAGEKIT_PRIVATE_KEY') || '';
+    const urlEndpoint = this.configService.get<string>('IMAGEKIT_URL_ENDPOINT') || '';
+
     this.imagekit = new ImageKit({
-      publicKey: this.configService.get<string>('IMAGEKIT_PUBLIC_KEY'),
-      privateKey: this.configService.get<string>('IMAGEKIT_PRIVATE_KEY'),
-      urlEndpoint: this.configService.get<string>('IMAGEKIT_URL_ENDPOINT'),
+      publicKey,
+      privateKey,
+      urlEndpoint,
     });
   }
 
@@ -41,7 +45,6 @@ export class ImageKitService {
   async deleteFile(fileUrl: string): Promise<void> {
     try {
       if (!fileUrl) return;
-      // Extraer fileId de la URL: https://ik.imagekit.io/xxx/gps-vehicles/archivo.jpg
       const parts = fileUrl.split('/');
       const fileId = parts[parts.length - 1];
       await this.imagekit.deleteFile(fileId);
