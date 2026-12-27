@@ -9,6 +9,7 @@
     "lint": "eslint"
   },
   "dependencies": {
+    "imagekitio-react": "^4.3.0",
     "leaflet": "^1.9.4",
     "next": "16.3.3",
     "react": "19.2.8",
