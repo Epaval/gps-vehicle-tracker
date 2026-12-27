@@ -62,12 +62,19 @@ export class ImageKitService {
         console.warn(`⚠️ No es URL de ImageKit: ${fileUrl}`);
         return;
       }
-      const parts = fileUrl.split('/');
-      const fileId = parts[parts.length - 1];
-      await this.imagekit.deleteFile(fileId);
-      console.log(`🗑️ Archivo eliminado de ImageKit: ${fileId}`);
+
+      // Extraer el path completo después del endpoint
+      // URL: https://ik.imagekit.io/JPfacdin/gps-vehicles/archivo.jpeg
+      // Path: gps-vehicles/archivo.jpeg
+      const path = fileUrl.replace(`${this.urlEndpoint}/`, '');
+      
+      console.log(`🗑️ Eliminando archivo de ImageKit: ${path}`);
+      
+      await this.imagekit.deleteFile(path);
+      console.log(`✅ Archivo eliminado: ${path}`);
     } catch (error) {
-      console.warn('No se pudo borrar de ImageKit:', fileUrl);
+      const message = error instanceof Error ? error.message : String(error);
+      console.warn(`⚠️ No se pudo borrar de ImageKit: ${fileUrl} - ${message}`);
     }
   }
 }
