@@ -75,6 +75,7 @@ model Vehicle {
   gpsQueries GpsQuery[]
   createdAt  DateTime       @default(now())
   updatedAt  DateTime       @updatedAt
+  documents  Document[]
 }
 
 model VehiclePhoto {
@@ -111,6 +112,9 @@ model Document {
   createdAt DateTime @default(now())
 
   @@index([userId, type])
+  vehicleId  String?
+  vehicle    Vehicle? @relation(fields: [vehicleId], references: [id], onDelete: Cascade)
+  @@index([vehicleId])
 }
 
 model Otp {
