@@ -38,7 +38,7 @@ export class ImageKitService {
         folder: '/gps-vehicles',
       });
 
-      console.log(`✅ Archivo subido: ${response.url}`);
+      console.log(`✅ Archivo subido: ${response.url} (fileId: ${response.fileId})`);
       return response.url;
     } catch (error) {
       const message = error instanceof Error ? error.message : String(error);
@@ -63,26 +63,47 @@ export class ImageKitService {
         return;
       }
 
-      // Extraer el path completo después del endpoint
-      // URL: https://ik.imagekit.io/JPfacdin/gps-vehicles/archivo.jpeg
-      // Path: gps-vehicles/archivo.jpeg
-      const path = fileUrl.replace(`${this.urlEndpoint}/`, '');
-      
-      console.log(`🗑️ Eliminando archivo de ImageKit: ${path}`);
+      console.log(`🗑️ Buscando fileId para: ${fileUrl}`);
 
-      // Usar REST API directamente (el SDK tiene bug con CSRF en Node.js)
-      const response = await fetch(`https://api.imagekit.io/v1/files/${path}`, {
+      // Buscar el archivo por URL para obtener el fileId
+      const searchResponse = await fetch(
+        `https://api.imagekit.io/v1/files?searchQuery=url="${fileUrl}"`,
+        {
+          method: 'GET',
+          headers: {
+            'Authorization': `Basic ${Buffer.from(this.privateKey + ':').toString('base64')}`,
+          },
+        }
+      );
+
+      if (!searchResponse.ok) {
+        console.warn(`⚠️ No se pudo buscar: ${fileUrl}`);
+        return;
+      }
+
+      const searchData = await searchResponse.json();
+      
+      if (!searchData.data || searchData.data.length === 0) {
+        console.warn(`⚠️ Archivo no encontrado en ImageKit: ${fileUrl}`);
+        return;
+      }
+
+      const fileId = searchData.data[0].fileId;
+      console.log(`🗑️ Eliminando fileId: ${fileId}`);
+
+      // Borrar usando el fileId correcto
+      const deleteResponse = await fetch(`https://api.imagekit.io/v1/files/${fileId}`, {
         method: 'DELETE',
         headers: {
           'Authorization': `Basic ${Buffer.from(this.privateKey + ':').toString('base64')}`,
         },
       });
 
-      if (response.ok) {
-        console.log(`✅ Archivo eliminado: ${path}`);
+      if (deleteResponse.ok) {
+        console.log(`✅ Archivo eliminado: ${fileId}`);
       } else {
-        const body = await response.text();
-        console.warn(`⚠️ No se pudo borrar: ${path} - ${response.status} ${body}`);
+        const body = await deleteResponse.text();
+        console.warn(`⚠️ No se pudo borrar: ${fileId} - ${deleteResponse.status} ${body}`);
       }
     } catch (error) {
       const message = error instanceof Error ? error.message : String(error);
