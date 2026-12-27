@@ -6,19 +6,20 @@ import ImageKit from 'imagekit';
 export class ImageKitService {
   private imagekit: ImageKit;
   private urlEndpoint: string;
+  private privateKey: string;
 
   constructor(private configService: ConfigService) {
     const publicKey = this.configService.get<string>('IMAGEKIT_PUBLIC_KEY') || '';
-    const privateKey = this.configService.get<string>('IMAGEKIT_PRIVATE_KEY') || '';
+    this.privateKey = this.configService.get<string>('IMAGEKIT_PRIVATE_KEY') || '';
     this.urlEndpoint = this.configService.get<string>('IMAGEKIT_URL_ENDPOINT') || '';
 
-    if (!publicKey || !privateKey || !this.urlEndpoint) {
+    if (!publicKey || !this.privateKey || !this.urlEndpoint) {
       console.warn('⚠️ ImageKit: Variables de entorno no configuradas completamente');
     }
 
     this.imagekit = new ImageKit({
       publicKey,
-      privateKey,
+      privateKey: this.privateKey,
       urlEndpoint: this.urlEndpoint,
     });
   }
@@ -26,7 +27,6 @@ export class ImageKitService {
   async uploadFile(file: Express.Multer.File): Promise<string> {
     try {
       console.log(`📤 Subiendo archivo: ${file.originalname}, tamaño: ${file.size} bytes`);
-      console.log(`📦 Buffer disponible: ${file.buffer ? file.buffer.length : 0} bytes`);
 
       if (!file.buffer || file.buffer.length === 0) {
         throw new BadRequestException('El archivo está vacío o no se pudo leer el buffer');
@@ -69,21 +69,24 @@ export class ImageKitService {
       const path = fileUrl.replace(`${this.urlEndpoint}/`, '');
       
       console.log(`🗑️ Eliminando archivo de ImageKit: ${path}`);
-      
-      const result = await this.imagekit.deleteFile(path);
-      console.log(`✅ Archivo eliminado: ${path}`, result);
-    } catch (error) {
-      // Extraer mensaje del error correctamente
-      let errorMsg = 'Error desconocido';
-      if (error instanceof Error) {
-        errorMsg = error.message;
-      } else if (typeof error === 'object') {
-        errorMsg = JSON.stringify(error);
+
+      // Usar REST API directamente (el SDK tiene bug con CSRF en Node.js)
+      const response = await fetch(`https://api.imagekit.io/v1/files/${path}`, {
+        method: 'DELETE',
+        headers: {
+          'Authorization': `Basic ${Buffer.from(this.privateKey + ':').toString('base64')}`,
+        },
+      });
+
+      if (response.ok) {
+        console.log(`✅ Archivo eliminado: ${path}`);
       } else {
-        errorMsg = String(error);
+        const body = await response.text();
+        console.warn(`⚠️ No se pudo borrar: ${path} - ${response.status} ${body}`);
       }
-      console.warn(`⚠️ No se pudo borrar de ImageKit: ${fileUrl}`);
-      console.warn(`   Error: ${errorMsg}`);
+    } catch (error) {
+      const message = error instanceof Error ? error.message : String(error);
+      console.warn(`⚠️ Error eliminando de ImageKit: ${fileUrl} - ${message}`);
     }
   }
 }
