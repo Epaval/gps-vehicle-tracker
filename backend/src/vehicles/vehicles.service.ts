@@ -2,14 +2,14 @@ import { Injectable, ConflictException, NotFoundException } from '@nestjs/common
 import { PrismaService } from '../prisma/prisma.service';
 import { CreateVehicleDto } from './dto/create-vehicle.dto';
 import { UpdateVehicleDto } from './dto/update-vehicle.dto';
-import { existsSync, unlinkSync } from 'fs';
-import { join } from 'path';
+import { ImageKitService } from '../imagekit/imagekit.service';
 
 @Injectable()
 export class VehiclesService {
-  private readonly uploadsDir = join(__dirname, '..', '..', 'uploads');
-
-  constructor(private prisma: PrismaService) {}
+  constructor(
+    private prisma: PrismaService,
+    private imageKit: ImageKitService,
+  ) {}
 
   async create(userId: string, createVehicleDto: CreateVehicleDto, files: Express.Multer.File[]) {
     const existing = await this.prisma.vehicle.findFirst({
@@ -27,15 +27,21 @@ export class VehiclesService {
       throw new ConflictException('La placa, los seriales o el número SIM ya están registrados en el sistema');
     }
 
-    const photosData = files
-      .filter((f) => f.fieldname.startsWith('photo_'))
-      .map((f) => ({
-        type: f.fieldname.toUpperCase(),
-        fileUrl: `/uploads/${f.filename}`,
-      }));
+    // Subir fotos a ImageKit
+    const photoFiles = files.filter((f) => f.fieldname.startsWith('photo_'));
+    const photoUrls = await this.imageKit.uploadFiles(photoFiles);
+    
+    const photosData = photoFiles.map((f, index) => ({
+      type: f.fieldname.toUpperCase(),
+      fileUrl: photoUrls[index],
+    }));
 
+    // Subir PDF del título a ImageKit
     const titleFile = files.find((f) => f.fieldname === 'title_pdf');
-    const titlePdfUrl = titleFile ? `/uploads/${titleFile.filename}` : null;
+    let titlePdfUrl: string | null = null;
+    if (titleFile) {
+      titlePdfUrl = await this.imageKit.uploadFile(titleFile);
+    }
 
     return this.prisma.$transaction(async (tx) => {
       const vehicle = await tx.vehicle.create({
@@ -79,7 +85,6 @@ export class VehiclesService {
     });
   }
 
-  // ✅ Método para actualizar vehículo (ahora acepta archivos)
   async update(vehicleId: string, userId: string, updateVehicleDto: UpdateVehicleDto, files?: Express.Multer.File[]) {
     const vehicle = await this.prisma.vehicle.findFirst({
       where: { id: vehicleId, userId },
@@ -99,55 +104,47 @@ export class VehiclesService {
       }
     }
 
-    // Procesar archivos nuevos (si hay)
     const updateData: any = { ...updateVehicleDto };
 
     if (files && files.length > 0) {
-      // Eliminar fotos viejas y crear nuevas
       const newPhotos = files.filter((f) => f.fieldname.startsWith('photo_'));
       const newTitlePdf = files.find((f) => f.fieldname === 'title_pdf');
 
       if (newPhotos.length > 0) {
-        // Eliminar archivos físicos viejos
+        // Borrar fotos viejas de ImageKit
         for (const photo of vehicle.photos) {
-          const oldPath = join(this.uploadsDir, photo.fileUrl.replace('/uploads/', ''));
-          if (existsSync(oldPath)) {
-            unlinkSync(oldPath);
-          }
+          await this.imageKit.deleteFile(photo.fileUrl);
         }
-        // Eliminar registros viejos de fotos
-        await this.prisma.vehiclePhoto.deleteMany({
-          where: { vehicleId },
-        });
-        // Crear nuevas fotos
+        // Borrar registros viejos
+        await this.prisma.vehiclePhoto.deleteMany({ where: { vehicleId } });
+        
+        // Subir nuevas fotos
+        const photoUrls = await this.imageKit.uploadFiles(newPhotos);
         updateData.photos = {
-          create: newPhotos.map((f) => ({
+          create: newPhotos.map((f, index) => ({
             type: f.fieldname.toUpperCase(),
-            fileUrl: `/uploads/${f.filename}`,
+            fileUrl: photoUrls[index],
           })),
         };
       }
 
       if (newTitlePdf) {
-        // Eliminar PDF viejo
+        // Borrar PDF viejo de ImageKit
         const oldDocs = await this.prisma.document.findMany({
           where: { userId, type: 'TITULO_PDF' },
         });
         for (const doc of oldDocs) {
-          const oldPath = join(this.uploadsDir, doc.fileUrl.replace('/uploads/', ''));
-          if (existsSync(oldPath)) {
-            unlinkSync(oldPath);
-          }
+          await this.imageKit.deleteFile(doc.fileUrl);
         }
-        await this.prisma.document.deleteMany({
-          where: { userId, type: 'TITULO_PDF' },
-        });
-        // Crear nuevo PDF
+        await this.prisma.document.deleteMany({ where: { userId, type: 'TITULO_PDF' } });
+        
+        // Subir nuevo PDF
+        const titlePdfUrl = await this.imageKit.uploadFile(newTitlePdf);
         await this.prisma.document.create({
           data: {
             userId,
             type: 'TITULO_PDF',
-            fileUrl: `/uploads/${newTitlePdf.filename}`,
+            fileUrl: titlePdfUrl,
           },
         });
       }
@@ -160,7 +157,6 @@ export class VehiclesService {
     });
   }
 
-  // ✅ Método para eliminar referencia de archivo
   async removeFileReference(vehicleId: string, userId: string, filename: string) {
     const vehicle = await this.prisma.vehicle.findFirst({
       where: { id: vehicleId, userId },
@@ -170,20 +166,12 @@ export class VehiclesService {
       throw new NotFoundException('Vehículo no encontrado');
     }
 
-    // Eliminar fotos que coincidan con el filename
     await this.prisma.vehiclePhoto.deleteMany({
-      where: {
-        vehicleId,
-        fileUrl: `/uploads/${filename}`,
-      },
+      where: { vehicleId, fileUrl: { contains: filename } },
     });
 
-    // Eliminar documento que coincida con el filename
     await this.prisma.document.deleteMany({
-      where: {
-        userId,
-        fileUrl: `/uploads/${filename}`,
-      },
+      where: { userId, fileUrl: { contains: filename } },
     });
   }
 }

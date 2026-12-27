@@ -7,10 +7,10 @@ import { GpsModule } from './gps/gps.module';
 import { OtpModule } from './otp/otp.module';
 import { PrismaModule } from './prisma/prisma.module';
 import { EmailModule } from './email/email.module';
-import { AdminModule } from './admin/admin.module'; 
+import { AdminModule } from './admin/admin.module';
 import { ContactModule } from './contact/contact.module';
 import { InvitationsModule } from './invitations/invitations.module';
-
+import { ImageKitModule } from './imagekit/imagekit.module';
 
 @Module({
   imports: [
@@ -22,9 +22,10 @@ import { InvitationsModule } from './invitations/invitations.module';
     GpsModule,
     OtpModule,
     EmailModule,
-    AdminModule, 
+    AdminModule,
     ContactModule,
     InvitationsModule,
+    ImageKitModule,
   ],
 })
 export class AppModule {}
