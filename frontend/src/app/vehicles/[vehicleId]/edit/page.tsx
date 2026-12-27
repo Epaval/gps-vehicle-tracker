@@ -87,7 +87,7 @@ export default function EditVehiclePage() {
           found.photos.forEach((photo) => {
             const index = parseInt(photo.type.replace('PHOTO_', '')) - 1;
             if (index >= 0 && index < 5) {
-              previews[index] = `${process.env.NEXT_PUBLIC_API_URL}${photo.fileUrl}`;
+              previews[index] = photo.fileUrl.startsWith('http') ? photo.fileUrl : `${process.env.NEXT_PUBLIC_API_URL}${photo.fileUrl}`;
             }
           });
           setPhotoPreviews(previews);
@@ -97,7 +97,7 @@ export default function EditVehiclePage() {
         if (found.documents) {
           const titleDoc = found.documents.find((d) => d.type === 'TITULO_PDF');
           if (titleDoc) {
-            setTitlePdfPreview(`${process.env.NEXT_PUBLIC_API_URL}${titleDoc.fileUrl}`);
+            setTitlePdfPreview(titleDoc.fileUrl.startsWith('http') ? titleDoc.fileUrl : `${process.env.NEXT_PUBLIC_API_URL}${titleDoc.fileUrl}`);
           }
         }
       }
